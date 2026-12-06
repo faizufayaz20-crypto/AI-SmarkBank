@@ -27,7 +27,8 @@ public class DataInitializer {
                     .filter(account -> account.getIfscCode() == null || account.getIfscCode().isBlank())
                     .forEach(account -> { account.setIfscCode("SBNK0000001"); accountRepository.save(account); });
 
-            if (userRepository.findByUsername("officer").isEmpty()) {
+            var existingOfficer = userRepository.findByUsername("officer");
+            if (existingOfficer.isEmpty()) {
 
                 User officer = User.builder()
                         .username("officer")
@@ -42,9 +43,17 @@ public class DataInitializer {
                 userRepository.save(officer);
 
                 System.out.println(
-                        "Default bank officer created (username: officer). Set SMARTBANK_OFFICER_PASSWORD to change the password."
+                        "Default bank officer created (username: officer)."
                 );
             }
+
+            // Verify the database account without exposing or changing its password.
+            User seededOfficer = userRepository.findByUsername("officer").orElseThrow();
+            boolean eligible = seededOfficer.getRole() == Role.BANK_OFFICER
+                    && seededOfficer.getStatus() == UserStatus.ACTIVE;
+            boolean configuredPasswordMatches = passwordEncoder.matches(officerPassword, seededOfficer.getPassword());
+            System.out.println("Officer bootstrap: account exists; active officer=" + eligible
+                    + "; configured password matches=" + configuredPasswordMatches);
         };
     }
 }
